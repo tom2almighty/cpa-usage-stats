@@ -39,6 +39,18 @@ const TABLE = {
       openrouter: { input: 4, output: 16 },
       cognition: { input: 1, output: 5 },
     },
+    "nemotron-3-5-lightning": {
+      openrouter: { input: 0.6, output: 2.4 },
+      nvidia: { input: 0.2, output: 0.8 },
+    },
+    "deepseek-v3.2": {
+      openrouter: { input: 0.9, output: 2.7 },
+      deepseek: { input: 0.28, output: 0.42 },
+    },
+    "grok-4": {
+      openrouter: { input: 5, output: 15 },
+      xai: { input: 3, output: 15 },
+    },
   },
 };
 
@@ -53,6 +65,9 @@ test("devin prefers cognition for native models and canonical upstream providers
   assert.equal(priceFor(TABLE, { model: "devin/claude-sonnet-5", provider: "devin" })?.providerId, "anthropic");
   assert.equal(priceFor(TABLE, { model: "devin/gpt-5.3-codex", provider: "devin" })?.providerId, "openai");
   assert.equal(priceFor(TABLE, { model: "devin/gemini-4-neon", provider: "devin" })?.providerId, "google");
+  assert.equal(priceFor(TABLE, { model: "devin/nemotron-3-5-lightning", provider: "devin" })?.providerId, "nvidia");
+  assert.equal(priceFor(TABLE, { model: "devin/deepseek-v3.2", provider: "devin" })?.providerId, "deepseek");
+  assert.equal(priceFor(TABLE, { model: "devin/grok-4", provider: "devin" })?.providerId, "xai");
 });
 
 test("copilot uses independent cache semantics for Claude models and subset semantics for OpenAI models", () => {

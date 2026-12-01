@@ -42,16 +42,40 @@ var errorStatusKeys = []string{"$.error.status", "$.status"}
 
 // extractErrorType pulls a short machine-readable error identifier out of an
 // upstream failure body. Upstream error shapes vary (OpenAI/Anthropic nest it
-// under "error", Google RPC uses numeric error.code + error.status + details[],
-// Azure keeps it flat), so several paths are probed.
-// It returns "" when the body is not a JSON object or carries no identifier.
+// under "error", Google RPC uses numeric error.code + error.status + details[]
+// or wraps the object in a single-element JSON array, Azure keeps it flat),
+// so several paths are probed.
+// It returns "" when the body is not a JSON object/array or carries no identifier.
 func extractErrorType(body string) string {
 	trimmed := strings.TrimSpace(body)
-	if !strings.HasPrefix(trimmed, "{") {
-		return ""
-	}
 	var parsed map[string]any
-	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+	switch {
+	case strings.HasPrefix(trimmed, "{"):
+		if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+			return ""
+		}
+	case strings.HasPrefix(trimmed, "["):
+		var items []any
+		if err := json.Unmarshal([]byte(trimmed), &items); err != nil {
+			return ""
+		}
+		for _, item := range items {
+			obj, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			if _, hasErr := obj["error"]; hasErr {
+				parsed = obj
+				break
+			}
+			if parsed == nil {
+				parsed = obj
+			}
+		}
+		if parsed == nil {
+			return ""
+		}
+	default:
 		return ""
 	}
 	for _, path := range errorTypeKeys {

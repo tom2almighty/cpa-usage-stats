@@ -76,7 +76,7 @@ const PROVIDER_HINTS: Record<string, string[]> = {
   kimi: ["moonshotai", "moonshot"],
   "kimi-ai": ["moonshotai", "moonshot"],
   meta: ["meta", "meta-llama"],
-  devin: ["devin", "cognition", "anthropic", "openai", "google", "moonshotai", "zhipuai"],
+  devin: ["devin", "cognition", "anthropic", "openai", "google", "moonshotai", "zhipuai", "nvidia", "deepseek", "xai"],
   copilot: ["anthropic", "openai", "google", "xai", "moonshotai", "github-copilot"],
 };
 

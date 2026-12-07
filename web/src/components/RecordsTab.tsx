@@ -282,6 +282,21 @@ function DetailRow({ record, cost }: { record: StoredRecord; cost: RecordCost | 
             ))}
           </div>
 
+          {record.measurements && record.measurements.length > 0 && (
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t pt-2 text-xs">
+              <span className="text-muted-foreground">{t("records.detail.measurements")}</span>
+              {record.measurements.map((m) => (
+                <span key={`${m.name}-${m.unit ?? ""}`} className="inline-flex items-baseline gap-1">
+                  <span className="font-mono text-foreground">{m.name}</span>
+                  <span className="font-mono font-medium tabular-nums text-primary">
+                    {formatNumber(m.value)}
+                    {m.unit ? ` ${m.unit}` : ""}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* 其余元信息一行一项，固定标签列让值左对齐 */}
           <div className="grid gap-1.5 border-t pt-2.5">
             {metaItems.map((item) => (

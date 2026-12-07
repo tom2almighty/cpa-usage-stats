@@ -255,6 +255,7 @@
       "token_text_output": "文本输出",
       "token_image_output": "图像输出",
       "token_audio_output": "音频输出",
+      "measurements": "上游计量",
       "estimate_label": "预估费用",
       "unmatched": "未匹配",
       "failure_title": "失败响应诊断（HTTP {{status}}）",

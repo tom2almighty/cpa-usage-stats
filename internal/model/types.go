@@ -88,6 +88,16 @@ type UsageDetail struct {
 	TextOutputTokens  *int64 `json:"TextOutputTokens,omitempty"`
 	ImageOutputTokens *int64 `json:"ImageOutputTokens,omitempty"`
 	AudioOutputTokens *int64 `json:"AudioOutputTokens,omitempty"`
+	// Measurements holds optional upstream-metered usage values alongside token accounting.
+	Measurements *[]UsageMeasurement `json:"measurements,omitempty"`
+}
+
+// UsageMeasurement reports an optional upstream-metered usage value
+// emitted by a plugin executor alongside standard token accounting.
+type UsageMeasurement struct {
+	Name  string   `json:"name"`
+	Value *float64 `json:"value"`
+	Unit  string   `json:"unit,omitempty"`
 }
 
 // StoredRecord represents a record stored in SQLite and returned by the
@@ -145,9 +155,10 @@ type StoredRecord struct {
 	CachedTextTokens  *int64 `json:"cached_text_tokens,omitempty"`
 	CachedImageTokens *int64 `json:"cached_image_tokens,omitempty"`
 	CachedAudioTokens *int64 `json:"cached_audio_tokens,omitempty"`
-	TextOutputTokens  *int64 `json:"text_output_tokens,omitempty"`
-	ImageOutputTokens *int64 `json:"image_output_tokens,omitempty"`
-	AudioOutputTokens *int64 `json:"audio_output_tokens,omitempty"`
+	TextOutputTokens  *int64             `json:"text_output_tokens,omitempty"`
+	ImageOutputTokens *int64             `json:"image_output_tokens,omitempty"`
+	AudioOutputTokens *int64             `json:"audio_output_tokens,omitempty"`
+	Measurements      []UsageMeasurement `json:"measurements,omitempty"`
 }
 
 // ManagementRequest describes an incoming HTTP request via management API.

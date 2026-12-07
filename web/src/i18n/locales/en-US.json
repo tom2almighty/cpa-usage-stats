@@ -255,6 +255,7 @@
       "token_text_output": "Text output",
       "token_image_output": "Image output",
       "token_audio_output": "Audio output",
+      "measurements": "Upstream measurements",
       "estimate_label": "Est. cost",
       "unmatched": "Unmatched",
       "failure_title": "Failure diagnostics (HTTP {{status}})",

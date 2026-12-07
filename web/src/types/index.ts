@@ -124,6 +124,13 @@ export interface StoredRecord {
   text_output_tokens?: number | null;
   image_output_tokens?: number | null;
   audio_output_tokens?: number | null;
+  measurements?: UsageMeasurement[];
+}
+
+export interface UsageMeasurement {
+  name: string;
+  value: number;
+  unit?: string;
 }
 
 export interface RecordListResponse {

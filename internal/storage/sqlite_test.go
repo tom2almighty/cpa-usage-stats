@@ -508,6 +508,9 @@ func TestErrorTypeExtraction(t *testing.T) {
 		{"google rpc status fallback", `{"error":{"code":429,"message":"Resource has been exhausted","status":"RESOURCE_EXHAUSTED"}}`, "RESOURCE_EXHAUSTED"},
 		{"google rpc array error info reason", `[{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"TOS_VIOLATION"}]}}]`, "TOS_VIOLATION"},
 		{"google rpc array status fallback", `[{"error":{"code":429,"message":"Resource has been exhausted","status":"RESOURCE_EXHAUSTED"}}]`, "RESOURCE_EXHAUSTED"},
+		{"google rpc multi-element array skips candidate and empty placeholder", `[{"candidates":[]},{"error":{"code":0}},{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"TOS_VIOLATION_CONTACT_SUPPORT"}]}}]`, "TOS_VIOLATION_CONTACT_SUPPORT"},
+		{"google rpc wrapped response.error", `{"response":{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"WORKSPACE_TOS_VIOLATION_CONTACT_SUPPORT"}]}}}`, "WORKSPACE_TOS_VIOLATION_CONTACT_SUPPORT"},
+		{"google rpc flat top-level details", `{"details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"RATE_LIMIT_EXCEEDED"}]}`, "RATE_LIMIT_EXCEEDED"},
 		{"empty array", `[]`, ""},
 		{"non json", `<html>502 Bad Gateway</html>`, ""},
 		{"empty", ``, ""},
@@ -518,6 +521,77 @@ func TestErrorTypeExtraction(t *testing.T) {
 		if got := extractErrorType(tc.body); got != tc.want {
 			t.Errorf("%s: extractErrorType(%q) = %q, want %q", tc.name, tc.body, got, tc.want)
 		}
+	}
+}
+
+func TestMeasurementsPersistence(t *testing.T) {
+	store, err := New(filepath.Join(t.TempDir(), "usage.db"))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer store.Close()
+
+	credits := 1.25
+	zero := 0.0
+	measurements := []model.UsageMeasurement{
+		{Name: "  demo:credits ", Value: &credits, Unit: " credits "},
+		{Name: "demo:zero", Value: &zero},
+		{Name: "", Value: &credits},
+		{Name: "missing-val", Value: nil},
+	}
+
+	if err := store.InsertBatch([]model.UsageRecord{
+		{
+			RequestID:   "req-with-measurements",
+			Provider:    "demo",
+			Model:       "demo-model",
+			RequestedAt: time.Now(),
+			Detail: model.UsageDetail{
+				InputTokens:  10,
+				OutputTokens: 20,
+				TotalTokens:  30,
+				Measurements: &measurements,
+			},
+		},
+		{
+			RequestID:   "req-plain",
+			Provider:    "openai",
+			Model:       "gpt-5",
+			RequestedAt: time.Now(),
+			Detail:      model.UsageDetail{TotalTokens: 10},
+		},
+	}); err != nil {
+		t.Fatalf("InsertBatch: %v", err)
+	}
+
+	res, err := store.GetRecords(model.UsageFilter{})
+	if err != nil {
+		t.Fatalf("GetRecords: %v", err)
+	}
+	if len(res.Items) != 2 {
+		t.Fatalf("got %d records, want 2", len(res.Items))
+	}
+	var withMeasurements, plain model.StoredRecord
+	for _, item := range res.Items {
+		if item.RequestID == "req-with-measurements" {
+			withMeasurements = item
+		} else {
+			plain = item
+		}
+	}
+	if len(plain.Measurements) != 0 {
+		t.Fatalf("plain record should not have measurements: %+v", plain.Measurements)
+	}
+	if len(withMeasurements.Measurements) != 2 {
+		t.Fatalf("got %d measurements, want 2: %+v", len(withMeasurements.Measurements), withMeasurements.Measurements)
+	}
+	if withMeasurements.Measurements[0].Name != "demo:credits" ||
+		*withMeasurements.Measurements[0].Value != 1.25 ||
+		withMeasurements.Measurements[0].Unit != "credits" {
+		t.Fatalf("unexpected first measurement: %+v", withMeasurements.Measurements[0])
+	}
+	if withMeasurements.Measurements[1].Name != "demo:zero" || *withMeasurements.Measurements[1].Value != 0 {
+		t.Fatalf("unexpected second measurement: %+v", withMeasurements.Measurements[1])
 	}
 }
 

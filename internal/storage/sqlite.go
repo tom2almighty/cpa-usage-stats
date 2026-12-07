@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -34,17 +35,24 @@ const (
 
 // errorTypeKeys are the JSON paths upstream APIs use for a machine-readable
 // error identifier, in priority order.
-var errorTypeKeys = []string{"$.error.type", "$.error.code", "$.type", "$.code"}
+var errorTypeKeys = []string{
+	"$.error.type",
+	"$.error.code",
+	"$.response.error.type",
+	"$.response.error.code",
+	"$.type",
+	"$.code",
+}
 
 // errorStatusKeys are fallback JSON paths for Google RPC status strings when
 // no error.type / error.code string or google.rpc.ErrorInfo reason is present.
-var errorStatusKeys = []string{"$.error.status", "$.status"}
+var errorStatusKeys = []string{"$.error.status", "$.response.error.status", "$.status"}
 
 // extractErrorType pulls a short machine-readable error identifier out of an
 // upstream failure body. Upstream error shapes vary (OpenAI/Anthropic nest it
 // under "error", Google RPC uses numeric error.code + error.status + details[]
-// or wraps the object in a single-element JSON array, Azure keeps it flat),
-// so several paths are probed.
+// or wraps the object in a single/multi-element JSON array or response.error,
+// Azure keeps it flat), so several paths are probed.
 // It returns "" when the body is not a JSON object/array or carries no identifier.
 func extractErrorType(body string) string {
 	trimmed := strings.TrimSpace(body)
@@ -64,7 +72,7 @@ func extractErrorType(body string) string {
 			if !ok {
 				continue
 			}
-			if _, hasErr := obj["error"]; hasErr {
+			if hasNonEmptyErrorObject(obj) {
 				parsed = obj
 				break
 			}
@@ -98,33 +106,82 @@ func extractErrorType(body string) string {
 	return ""
 }
 
-// extractGoogleErrorReason inspects Google RPC error.details[] for an
-// ErrorInfo reason (such as TOS_VIOLATION or RATE_LIMIT_EXCEEDED).
-func extractGoogleErrorReason(parsed map[string]any) string {
-	errObj, ok := parsed["error"].(map[string]any)
-	if !ok {
-		return ""
+func hasNonEmptyErrorObject(parsed map[string]any) bool {
+	for _, errObj := range []map[string]any{
+		asMap(parsed["error"]),
+		asMap(asMap(parsed["response"])["error"]),
+	} {
+		if len(errObj) == 0 {
+			continue
+		}
+		for _, key := range []string{"type", "status", "message"} {
+			if s, ok := errObj[key].(string); ok && strings.TrimSpace(s) != "" {
+				return true
+			}
+		}
+		switch code := errObj["code"].(type) {
+		case string:
+			if strings.TrimSpace(code) != "" {
+				return true
+			}
+		case float64:
+			if code != 0 {
+				return true
+			}
+		}
+		if details, ok := errObj["details"].([]any); ok && len(details) > 0 {
+			return true
+		}
 	}
-	details, ok := errObj["details"].([]any)
-	if !ok {
-		return ""
+	if details, ok := parsed["details"].([]any); ok && len(details) > 0 {
+		return true
+	}
+	return false
+}
+
+func asMap(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	return m
+}
+
+// extractGoogleErrorReason inspects Google RPC error.details[],
+// response.error.details[], and top-level details[] for an ErrorInfo reason
+// (such as TOS_VIOLATION, TOS_VIOLATION_CONTACT_SUPPORT, or RATE_LIMIT_EXCEEDED).
+func extractGoogleErrorReason(parsed map[string]any) string {
+	var detailSlices [][]any
+	if errObj := asMap(parsed["error"]); errObj != nil {
+		if details, ok := errObj["details"].([]any); ok {
+			detailSlices = append(detailSlices, details)
+		}
+	}
+	if respObj := asMap(parsed["response"]); respObj != nil {
+		if errObj := asMap(respObj["error"]); errObj != nil {
+			if details, ok := errObj["details"].([]any); ok {
+				detailSlices = append(detailSlices, details)
+			}
+		}
+	}
+	if details, ok := parsed["details"].([]any); ok {
+		detailSlices = append(detailSlices, details)
 	}
 	fallback := ""
-	for _, item := range details {
-		detail, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		reason, _ := detail["reason"].(string)
-		reason = strings.TrimSpace(reason)
-		if reason == "" {
-			continue
-		}
-		if typ, _ := detail["@type"].(string); strings.HasSuffix(typ, "google.rpc.ErrorInfo") {
-			return reason
-		}
-		if fallback == "" {
-			fallback = reason
+	for _, details := range detailSlices {
+		for _, item := range details {
+			detail, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			reason, _ := detail["reason"].(string)
+			reason = strings.TrimSpace(reason)
+			if reason == "" {
+				continue
+			}
+			if typ, _ := detail["@type"].(string); strings.HasSuffix(typ, "google.rpc.ErrorInfo") {
+				return reason
+			}
+			if fallback == "" {
+				fallback = reason
+			}
 		}
 	}
 	return fallback
@@ -277,6 +334,8 @@ var tableColumns = []struct{ name, ddl string }{
 	{"text_output_tokens", "INTEGER"},
 	{"image_output_tokens", "INTEGER"},
 	{"audio_output_tokens", "INTEGER"},
+	// Upstream-metered usage measurements serialized as JSON array when present.
+	{"measurements", "TEXT"},
 }
 
 // tableIndexes are applied on every open. requested_at leads every range query;
@@ -391,8 +450,8 @@ func (s *Storage) InsertBatch(records []model.UsageRecord) error {
 			cache_creation_5m_tokens, cache_creation_1h_tokens, total_tokens,
 			text_input_tokens, image_input_tokens, audio_input_tokens, video_input_tokens, file_input_tokens,
 			cached_text_tokens, cached_image_tokens, cached_audio_tokens,
-			text_output_tokens, image_output_tokens, audio_output_tokens
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			text_output_tokens, image_output_tokens, audio_output_tokens, measurements
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`)
 	if err != nil {
 		return fmt.Errorf("prepare insert: %w", err)
@@ -470,6 +529,7 @@ func (s *Storage) InsertBatch(records []model.UsageRecord) error {
 			r.Detail.TextOutputTokens,
 			r.Detail.ImageOutputTokens,
 			r.Detail.AudioOutputTokens,
+			serializeMeasurements(r.Detail.Measurements),
 		)
 		if err != nil {
 			return fmt.Errorf("exec insert: %w", err)
@@ -839,7 +899,7 @@ func (s *Storage) GetRecords(filter model.UsageFilter) (*model.RecordListRespons
 			cache_creation_5m_tokens, cache_creation_1h_tokens, total_tokens,
 			text_input_tokens, image_input_tokens, audio_input_tokens, video_input_tokens, file_input_tokens,
 			cached_text_tokens, cached_image_tokens, cached_audio_tokens,
-			text_output_tokens, image_output_tokens, audio_output_tokens
+			text_output_tokens, image_output_tokens, audio_output_tokens, COALESCE(measurements, '')
 		FROM usage_records
 		%s
 		ORDER BY id DESC
@@ -853,6 +913,7 @@ func (s *Storage) GetRecords(filter model.UsageFilter) (*model.RecordListRespons
 	items := make([]model.StoredRecord, 0, pageSize)
 	for rows.Next() {
 		var rawHeaders string
+		var rawMeasurements string
 		var r model.StoredRecord
 		if err := rows.Scan(
 			&r.ID,
@@ -908,11 +969,15 @@ func (s *Storage) GetRecords(filter model.UsageFilter) (*model.RecordListRespons
 			&r.TextOutputTokens,
 			&r.ImageOutputTokens,
 			&r.AudioOutputTokens,
+			&rawMeasurements,
 		); err != nil {
 			return nil, fmt.Errorf("scan record: %w", err)
 		}
 		if rawHeaders != "" {
 			_ = json.Unmarshal([]byte(rawHeaders), &r.ResponseHeaders)
+		}
+		if rawMeasurements != "" {
+			_ = json.Unmarshal([]byte(rawMeasurements), &r.Measurements)
 		}
 		items = append(items, r)
 	}
@@ -1064,4 +1129,34 @@ func (s *Storage) CleanRetention(retentionDays int) (int64, error) {
 		return 0, fmt.Errorf("clean retention: %w", err)
 	}
 	return res.RowsAffected()
+}
+
+func serializeMeasurements(items *[]model.UsageMeasurement) sql.NullString {
+	if items == nil || len(*items) == 0 {
+		return sql.NullString{}
+	}
+	clean := make([]model.UsageMeasurement, 0, len(*items))
+	for _, item := range *items {
+		name := strings.TrimSpace(item.Name)
+		if name == "" || item.Value == nil {
+			continue
+		}
+		v := *item.Value
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			continue
+		}
+		clean = append(clean, model.UsageMeasurement{
+			Name:  name,
+			Value: &v,
+			Unit:  strings.TrimSpace(item.Unit),
+		})
+	}
+	if len(clean) == 0 {
+		return sql.NullString{}
+	}
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: string(raw), Valid: true}
 }

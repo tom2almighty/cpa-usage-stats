@@ -117,3 +117,25 @@ test("copilot uses independent cache semantics for Claude models and subset sema
   assert.equal(gptCost.breakdown.uncachedTokens, 1_000_000);
   assert.equal(gptCost.breakdown.totalCost, 2 + 1 + 10);
 });
+
+test("google-ultra resolves Google prices with separate reasoning token semantics", () => {
+  const match = priceFor(TABLE, { model: "gemini-4-neon", provider: "google-ultra" });
+  assert.equal(match?.providerId, "google");
+
+  const cost = recordCost(TABLE, {
+    provider: "google-ultra",
+    model: "gemini-4-neon",
+    response_model: "gemini-4-neon",
+    alias: "",
+    input_tokens: 2_000_000,
+    output_tokens: 1_000_000,
+    reasoning_tokens: 500_000,
+    cache_read_tokens: 1_000_000,
+    cache_creation_tokens: 0,
+  });
+  assert.ok(cost);
+  // Google Interactions semantics: cache_read is inside input_tokens, reasoning is billed separately at output price.
+  assert.equal(cost.breakdown.uncachedTokens, 1_000_000);
+  assert.equal(cost.breakdown.reasoningTokens, 500_000);
+  assert.equal(cost.breakdown.totalCost, 1.5 + 0.3 + 10 + 5);
+});

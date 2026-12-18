@@ -70,6 +70,8 @@ const PROVIDER_HINTS: Record<string, string[]> = {
   gemini: ["google"],
   aistudio: ["google"],
   antigravity: ["google"],
+  "google-ultra": ["google"],
+  google_ultra: ["google"],
   vertex: ["google-vertex", "google"],
   interactions: ["google"],
   xai: ["xai"],
@@ -524,7 +526,7 @@ function tokenSemantics(provider: string | undefined, model?: string): TokenSema
     const bareModel = (model ?? "").trim().toLowerCase().replace(/^.*\//, "");
     return bareModel.startsWith("claude-") ? "independent" : "subset";
   }
-  for (const marker of ["gemini", "aistudio", "antigravity", "vertex", "interaction"]) {
+  for (const marker of ["gemini", "aistudio", "antigravity", "google-ultra", "google_ultra", "vertex", "interaction"]) {
     if (value.includes(marker)) return "separateReasoning";
   }
   return "subset";

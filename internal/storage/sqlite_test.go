@@ -836,3 +836,34 @@ func TestMigrationAdditiveColumns(t *testing.T) {
 		t.Errorf("migrated columns should have zero values: %+v", res.Items[0])
 	}
 }
+
+func TestExtractErrorTypeInteractionEnvelope(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want string
+	}{
+		{
+			name: "interaction error code",
+			body: `{"interaction":{"status":"failed","error":{"code":"RESOURCE_EXHAUSTED","message":"monthly allowance reached"}}}`,
+			want: "RESOURCE_EXHAUSTED",
+		},
+		{
+			name: "interaction error details reason",
+			body: `{"interaction":{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"RATE_LIMIT_EXCEEDED"}]}}}`,
+			want: "RATE_LIMIT_EXCEEDED",
+		},
+		{
+			name: "interaction error status fallback",
+			body: `[{"interaction":{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}}]`,
+			want: "RESOURCE_EXHAUSTED",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := extractErrorType(tc.body); got != tc.want {
+				t.Errorf("extractErrorType() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

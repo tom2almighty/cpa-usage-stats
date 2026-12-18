@@ -40,13 +40,20 @@ var errorTypeKeys = []string{
 	"$.error.code",
 	"$.response.error.type",
 	"$.response.error.code",
+	"$.interaction.error.type",
+	"$.interaction.error.code",
 	"$.type",
 	"$.code",
 }
 
 // errorStatusKeys are fallback JSON paths for Google RPC status strings when
 // no error.type / error.code string or google.rpc.ErrorInfo reason is present.
-var errorStatusKeys = []string{"$.error.status", "$.response.error.status", "$.status"}
+var errorStatusKeys = []string{
+	"$.error.status",
+	"$.response.error.status",
+	"$.interaction.error.status",
+	"$.status",
+}
 
 // extractErrorType pulls a short machine-readable error identifier out of an
 // upstream failure body. Upstream error shapes vary (OpenAI/Anthropic nest it
@@ -110,6 +117,7 @@ func hasNonEmptyErrorObject(parsed map[string]any) bool {
 	for _, errObj := range []map[string]any{
 		asMap(parsed["error"]),
 		asMap(asMap(parsed["response"])["error"]),
+		asMap(asMap(parsed["interaction"])["error"]),
 	} {
 		if len(errObj) == 0 {
 			continue
@@ -156,6 +164,13 @@ func extractGoogleErrorReason(parsed map[string]any) string {
 	}
 	if respObj := asMap(parsed["response"]); respObj != nil {
 		if errObj := asMap(respObj["error"]); errObj != nil {
+			if details, ok := errObj["details"].([]any); ok {
+				detailSlices = append(detailSlices, details)
+			}
+		}
+	}
+	if interactionObj := asMap(parsed["interaction"]); interactionObj != nil {
+		if errObj := asMap(interactionObj["error"]); errObj != nil {
 			if details, ok := errObj["details"].([]any); ok {
 				detailSlices = append(detailSlices, details)
 			}

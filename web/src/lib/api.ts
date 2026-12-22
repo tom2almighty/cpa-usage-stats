@@ -16,6 +16,7 @@ interface ApiFilters {
   provider: string;
   apiKey: string;
   authId: string;
+  accountId: string;
   sessionId: string;
   failed?: string;
   keyword?: string;
@@ -56,6 +57,7 @@ function filterParams(filters: ApiFilters): Record<string, string> {
     provider: filters.provider,
     api_key: filters.apiKey,
     auth_id: filters.authId,
+    account_id: filters.accountId,
     session_id: filters.sessionId,
     failed: filters.failed ?? "",
     keyword: filters.keyword?.trim() ?? "",

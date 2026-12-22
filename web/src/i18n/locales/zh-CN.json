@@ -190,7 +190,7 @@
     "title": "调用明细",
     "count": "共 {{count}} 条记录",
     "reset_filters": "重置筛选",
-    "search_placeholder": "搜索 Key / 模型 / Request / Trace / Selection / Session…",
+    "search_placeholder": "搜索 Key / 账号 / 模型 / Request / Trace / Selection / Session…",
     "empty": "无匹配记录",
     "filter": {
       "model_all": "全部模型",
@@ -200,6 +200,7 @@
       "status_success": "仅成功（2xx）",
       "status_failed": "仅失败（4xx/5xx）",
       "auth_all": "全部凭据",
+      "account_all": "全部账号",
       "session_placeholder": "会话 ID"
     },
     "th": {
@@ -225,6 +226,7 @@
       "source": "来源",
       "base_url": "上游 Base URL",
       "auth": "认证凭据",
+      "account_id": "账号 ID",
       "auth_source": "密钥来源",
       "native_key": "CPA 原生配置密钥",
       "reasoning_effort": "推理力度",

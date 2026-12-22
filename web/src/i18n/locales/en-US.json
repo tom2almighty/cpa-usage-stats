@@ -190,7 +190,7 @@
     "title": "Request records",
     "count": "{{count}} records",
     "reset_filters": "Reset filters",
-    "search_placeholder": "Search key / model / request / trace / selection / session…",
+    "search_placeholder": "Search key / account / model / request / trace / selection / session…",
     "empty": "No matching records",
     "filter": {
       "model_all": "All models",
@@ -200,6 +200,7 @@
       "status_success": "Success only (2xx)",
       "status_failed": "Failed only (4xx/5xx)",
       "auth_all": "All credentials",
+      "account_all": "All accounts",
       "session_placeholder": "Session ID"
     },
     "th": {
@@ -225,6 +226,7 @@
       "source": "Source",
       "base_url": "Upstream base URL",
       "auth": "Auth credential",
+      "account_id": "Account ID",
       "auth_source": "Access Source",
       "native_key": "CPA Native Config Key",
       "reasoning_effort": "Reasoning effort",

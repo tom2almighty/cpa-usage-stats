@@ -150,7 +150,7 @@ func TestPluginLifecycle(t *testing.T) {
 		}
 	}
 
-	call(t, "usage.handle", model.UsageRecord{RequestID: "req-1", Model: "gpt-5", SessionID: "sess-1", ResponseModel: "gpt-5.2", RequestedAt: time.Now(), Detail: model.UsageDetail{TotalTokens: 100, CacheReadTokens: 30}})
+	call(t, "usage.handle", model.UsageRecord{RequestID: "req-1", Model: "gpt-5", SessionID: "sess-1", ResponseModel: "gpt-5.2", AccountID: "acct-1", RequestedAt: time.Now(), Detail: model.UsageDetail{TotalTokens: 100, CacheReadTokens: 30}})
 	time.Sleep(200 * time.Millisecond)
 
 	resp := manage(t, handler.APIBasePath+"/summary", map[string][]string{"range": {"today"}})
@@ -173,8 +173,24 @@ func TestPluginLifecycle(t *testing.T) {
 	if err := json.Unmarshal(resp.Body, &records); err != nil || resp.StatusCode != 200 {
 		t.Fatalf("records: status %d body %s", resp.StatusCode, resp.Body)
 	}
-	if records.Total != 1 || records.Items[0].SessionID != "sess-1" || records.Items[0].ResponseModel != "gpt-5.2" {
+	if records.Total != 1 || records.Items[0].SessionID != "sess-1" || records.Items[0].ResponseModel != "gpt-5.2" || records.Items[0].AccountID != "acct-1" {
 		t.Errorf("records = %+v", records)
+	}
+
+	resp = manage(t, handler.APIBasePath+"/records", map[string][]string{"account_id": {"acct-1"}})
+	if err := json.Unmarshal(resp.Body, &records); err != nil || resp.StatusCode != 200 {
+		t.Fatalf("records by account_id: status %d body %s", resp.StatusCode, resp.Body)
+	}
+	if records.Total != 1 {
+		t.Errorf("records(account_id=acct-1) total = %d, want 1", records.Total)
+	}
+
+	resp = manage(t, handler.APIBasePath+"/records", map[string][]string{"account_id": {"other"}})
+	if err := json.Unmarshal(resp.Body, &records); err != nil || resp.StatusCode != 200 {
+		t.Fatalf("records by other account_id: status %d body %s", resp.StatusCode, resp.Body)
+	}
+	if records.Total != 0 {
+		t.Errorf("records(account_id=other) total = %d, want 0", records.Total)
 	}
 
 	resp = manage(t, handler.APIBasePath+"/options", nil)
@@ -184,6 +200,9 @@ func TestPluginLifecycle(t *testing.T) {
 	}
 	if len(options.Models) != 1 || options.Models[0] != "gpt-5" {
 		t.Errorf("options = %+v", options)
+	}
+	if len(options.AccountIDs) != 1 || options.AccountIDs[0] != "acct-1" {
+		t.Errorf("options.AccountIDs = %+v, want [acct-1]", options.AccountIDs)
 	}
 
 	// Quiesce drains and stops the worker: later records are dropped, but the

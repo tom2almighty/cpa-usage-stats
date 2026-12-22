@@ -45,6 +45,7 @@ const EMPTY_FILTERS: RecordsFilters = {
   provider: "",
   apiKey: "",
   authId: "",
+  accountId: "",
   sessionId: "",
   status: "all",
   keyword: "",
@@ -167,6 +168,7 @@ function DetailRow({ record, cost }: { record: StoredRecord; cost: RecordCost | 
         .filter(Boolean)
         .join(" · "),
     },
+    ...(record.account_id ? [{ label: t("records.detail.account_id"), value: record.account_id }] : []),
     { label: t("records.detail.executor"), value: record.executor_type },
     { label: t("records.detail.source"), value: record.source },
     { label: t("records.detail.reasoning_effort"), value: record.reasoning_effort },
@@ -448,6 +450,7 @@ export function RecordsTab({
     Boolean(filters.provider) ||
     Boolean(filters.apiKey) ||
     Boolean(filters.authId) ||
+    Boolean(filters.accountId) ||
     filters.status !== "all";
 
   return (
@@ -512,6 +515,16 @@ export function RecordsTab({
             options={options.auths.map((auth) => ({ value: auth, label: auth }))}
             className="w-full"
           />
+
+          {((options.account_ids?.length ?? 0) > 0 || Boolean(filters.accountId)) && (
+            <FilterSelect
+              value={filters.accountId}
+              onChange={(value) => setFilter({ accountId: value })}
+              allLabel={t("records.filter.account_all")}
+              options={(options.account_ids ?? []).map((id) => ({ value: id, label: id }))}
+              className="w-full"
+            />
+          )}
 
           <div className="relative">
             <Input

@@ -309,6 +309,7 @@ func TestV8FieldsRoundTrip(t *testing.T) {
 		APIKey:               "sk-v8",
 		AuthID:               "auth-8",
 		AuthIndex:            "3",
+		AccountID:            "acct-v8",
 		AuthType:             "oauth",
 		Source:               "openai",
 		ReasoningEffort:      "medium",
@@ -338,10 +339,18 @@ func TestV8FieldsRoundTrip(t *testing.T) {
 	if list.Total != 1 {
 		t.Fatalf("keyword over selection_id found %d records, want 1", list.Total)
 	}
+	list, err = store.GetRecords(model.UsageFilter{Keyword: "acct-v8"})
+	if err != nil {
+		t.Fatalf("GetRecords by account ID keyword: %v", err)
+	}
+	if list.Total != 1 {
+		t.Fatalf("keyword over account_id found %d records, want 1", list.Total)
+	}
 	got := list.Items[0]
 	if got.SessionID != in.SessionID || got.SelectionID != in.SelectionID ||
 		got.ResponseModel != in.ResponseModel || got.BaseURL != in.BaseURL ||
-		got.AuthIndex != in.AuthIndex || got.ReasoningEffort != in.ReasoningEffort ||
+		got.AuthIndex != in.AuthIndex || got.AccountID != in.AccountID ||
+		got.ReasoningEffort != in.ReasoningEffort ||
 		got.ServiceTier != in.ServiceTier || got.EffectiveServiceTier != in.EffectiveServiceTier ||
 		got.ResponseServiceTier != in.ResponseServiceTier ||
 		!got.Generate || !got.Stream ||
@@ -745,6 +754,40 @@ func TestRecordsFilterByAuthAndSession(t *testing.T) {
 	}
 	if bySession.Total != 2 {
 		t.Errorf("session filter total = %d, want 2", bySession.Total)
+	}
+}
+
+func TestRecordsFilterByAccountIDAndOptions(t *testing.T) {
+	store, err := New(filepath.Join(t.TempDir(), "usage.db"))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer store.Close()
+
+	now := time.Now()
+	if err := store.InsertBatch([]model.UsageRecord{
+		{RequestID: "a", AccountID: "acct-alpha", RequestedAt: now},
+		{RequestID: "b", AccountID: "acct-beta", RequestedAt: now},
+		{RequestID: "c", AccountID: "acct-beta", RequestedAt: now},
+		{RequestID: "d", AccountID: "", RequestedAt: now},
+	}); err != nil {
+		t.Fatalf("InsertBatch: %v", err)
+	}
+
+	filtered, err := store.GetRecords(model.UsageFilter{AccountID: "acct-beta"})
+	if err != nil {
+		t.Fatalf("GetRecords(account_id): %v", err)
+	}
+	if filtered.Total != 2 {
+		t.Errorf("account_id filter total = %d, want 2", filtered.Total)
+	}
+
+	opts, err := store.GetOptions()
+	if err != nil {
+		t.Fatalf("GetOptions: %v", err)
+	}
+	if len(opts.AccountIDs) != 2 || opts.AccountIDs[0] != "acct-alpha" || opts.AccountIDs[1] != "acct-beta" {
+		t.Errorf("AccountIDs = %v, want [acct-alpha acct-beta]", opts.AccountIDs)
 	}
 }
 

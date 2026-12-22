@@ -311,6 +311,7 @@ var tableColumns = []struct{ name, ddl string }{
 	{"access_provider", "TEXT"},
 	{"auth_id", "TEXT"},
 	{"auth_index", "TEXT"},
+	{"account_id", "TEXT"},
 	{"auth_type", "TEXT"},
 	{"source", "TEXT"},
 	{"reasoning_effort", "TEXT"},
@@ -363,6 +364,7 @@ var tableIndexes = []string{
 	`CREATE INDEX IF NOT EXISTS idx_usage_api_key ON usage_records(api_key, requested_at)`,
 	`CREATE INDEX IF NOT EXISTS idx_usage_session ON usage_records(session_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_usage_auth ON usage_records(auth_id, auth_index)`,
+	`CREATE INDEX IF NOT EXISTS idx_usage_account_id ON usage_records(account_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_usage_failed ON usage_records(failed, status_code) WHERE failed = 1`,
 }
 
@@ -456,7 +458,7 @@ func (s *Storage) InsertBatch(records []model.UsageRecord) error {
 		INSERT INTO usage_records (
 			request_id, trace_id, selection_id, session_id, parent_session_id, provider, base_url,
 			executor_type, model, response_model, alias, api_key, is_native_key, access_provider,
-			auth_id, auth_index, auth_type, source,
+			auth_id, auth_index, account_id, auth_type, source,
 			reasoning_effort, service_tier, effective_service_tier, response_service_tier,
 			stream, generate, requested_at, latency_ms, ttft_ms,
 			failed, status_code, error_type, failure_body, response_headers,
@@ -466,7 +468,7 @@ func (s *Storage) InsertBatch(records []model.UsageRecord) error {
 			text_input_tokens, image_input_tokens, audio_input_tokens, video_input_tokens, file_input_tokens,
 			cached_text_tokens, cached_image_tokens, cached_audio_tokens,
 			text_output_tokens, image_output_tokens, audio_output_tokens, measurements
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`)
 	if err != nil {
 		return fmt.Errorf("prepare insert: %w", err)
@@ -506,6 +508,7 @@ func (s *Storage) InsertBatch(records []model.UsageRecord) error {
 			r.AccessProvider,
 			r.AuthID,
 			r.AuthIndex,
+			r.AccountID,
 			r.AuthType,
 			r.Source,
 			r.ReasoningEffort,
@@ -582,6 +585,10 @@ func buildWhere(filter model.UsageFilter) (string, []interface{}) {
 		clauses = append(clauses, "auth_id = ?")
 		args = append(args, filter.AuthID)
 	}
+	if filter.AccountID != "" {
+		clauses = append(clauses, "account_id = ?")
+		args = append(args, filter.AccountID)
+	}
 	if filter.Session != "" {
 		clauses = append(clauses, "session_id = ?")
 		args = append(args, filter.Session)
@@ -595,8 +602,8 @@ func buildWhere(filter model.UsageFilter) (string, []interface{}) {
 	}
 	if filter.Keyword != "" {
 		kw := "%" + filter.Keyword + "%"
-		clauses = append(clauses, "(request_id LIKE ? OR trace_id LIKE ? OR selection_id LIKE ? OR session_id LIKE ? OR model LIKE ? OR alias LIKE ? OR api_key LIKE ? OR failure_body LIKE ?)")
-		args = append(args, kw, kw, kw, kw, kw, kw, kw, kw)
+		clauses = append(clauses, "(request_id LIKE ? OR trace_id LIKE ? OR selection_id LIKE ? OR session_id LIKE ? OR account_id LIKE ? OR model LIKE ? OR alias LIKE ? OR api_key LIKE ? OR failure_body LIKE ?)")
+		args = append(args, kw, kw, kw, kw, kw, kw, kw, kw, kw)
 	}
 
 	where := ""
@@ -905,7 +912,7 @@ func (s *Storage) GetRecords(filter model.UsageFilter) (*model.RecordListRespons
 			COALESCE(provider, ''), COALESCE(base_url, ''), COALESCE(executor_type, ''),
 			COALESCE(model, ''), COALESCE(response_model, ''), COALESCE(alias, ''), COALESCE(api_key, ''),
 			COALESCE(is_native_key, 0), COALESCE(access_provider, ''),
-			COALESCE(auth_id, ''), COALESCE(auth_index, ''), COALESCE(auth_type, ''), COALESCE(source, ''),
+			COALESCE(auth_id, ''), COALESCE(auth_index, ''), COALESCE(account_id, ''), COALESCE(auth_type, ''), COALESCE(source, ''),
 			COALESCE(reasoning_effort, ''), COALESCE(service_tier, ''), COALESCE(effective_service_tier, ''), COALESCE(response_service_tier, ''),
 			stream, generate, requested_at, latency_ms, ttft_ms,
 			failed, status_code, COALESCE(error_type, ''), COALESCE(failure_body, ''), COALESCE(response_headers, ''),
@@ -948,6 +955,7 @@ func (s *Storage) GetRecords(filter model.UsageFilter) (*model.RecordListRespons
 			&r.AccessProvider,
 			&r.AuthID,
 			&r.AuthIndex,
+			&r.AccountID,
 			&r.AuthType,
 			&r.Source,
 			&r.ReasoningEffort,
@@ -1044,6 +1052,9 @@ func (s *Storage) GetOptions() (*model.OptionsResponse, error) {
 	}
 	if resp.Auths, err = distinct("auth_id"); err != nil {
 		return nil, fmt.Errorf("query auth options: %w", err)
+	}
+	if resp.AccountIDs, err = distinct("account_id"); err != nil {
+		return nil, fmt.Errorf("query account_id options: %w", err)
 	}
 	return resp, nil
 }

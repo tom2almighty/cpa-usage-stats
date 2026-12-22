@@ -86,6 +86,7 @@ export interface StoredRecord {
   access_provider?: string;
   auth_id: string;
   auth_index: string;
+  account_id?: string;
   auth_type: string;
   source: string;
   reasoning_effort: string;
@@ -145,6 +146,7 @@ export interface OptionsResponse {
   providers: string[];
   api_keys: string[];
   auths: string[];
+  account_ids?: string[];
 }
 
 /** Database file usage reported by the storage endpoint. */
@@ -175,6 +177,7 @@ export interface RecordsFilters {
   provider: string;
   apiKey: string;
   authId: string;
+  accountId: string;
   sessionId: string;
   status: "all" | "success" | "failed";
   keyword: string;

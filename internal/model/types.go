@@ -37,6 +37,7 @@ type UsageRecord struct {
 	ParentSessionID      string        `json:"ParentSessionID,omitempty"`
 	AuthID               string        `json:"AuthID,omitempty"`
 	AuthIndex            string        `json:"AuthIndex,omitempty"`
+	AccountID            string        `json:"AccountID,omitempty"`
 	AuthType             string        `json:"AuthType,omitempty"`
 	Source               string        `json:"Source,omitempty"`
 	ReasoningEffort      string        `json:"ReasoningEffort,omitempty"`
@@ -120,6 +121,7 @@ type StoredRecord struct {
 	AccessProvider       string              `json:"access_provider,omitempty"`
 	AuthID               string              `json:"auth_id"`
 	AuthIndex            string              `json:"auth_index"`
+	AccountID            string              `json:"account_id,omitempty"`
 	AuthType             string              `json:"auth_type"`
 	Source               string              `json:"source"`
 	ReasoningEffort      string              `json:"reasoning_effort"`
@@ -205,6 +207,7 @@ type UsageFilter struct {
 	Provider  string
 	APIKey    string
 	AuthID    string
+	AccountID string
 	Session   string
 	Failed    *bool
 	Keyword   string
@@ -313,6 +316,7 @@ type OptionsResponse struct {
 	Providers []string `json:"providers"`
 	APIKeys   []string `json:"api_keys"`
 	Auths     []string `json:"auths"`
+	AccountIDs []string `json:"account_ids"`
 }
 
 // StorageStats reports database file usage for the dashboard's storage tab.

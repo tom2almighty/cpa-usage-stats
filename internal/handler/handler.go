@@ -99,8 +99,9 @@ func parseFilter(q map[string][]string) (model.UsageFilter, bool) {
 		Model:    get("model"),
 		Provider: get("provider"),
 		APIKey:   get("api_key"),
-		AuthID:   get("auth_id"),
-		Session:  get("session_id"),
+		AuthID:    get("auth_id"),
+		AccountID: get("account_id"),
+		Session:   get("session_id"),
 		Keyword:  get("keyword"),
 	}
 	filter.Page, _ = strconv.Atoi(get("page"))
